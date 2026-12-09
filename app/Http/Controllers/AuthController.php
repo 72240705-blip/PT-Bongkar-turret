@@ -104,6 +104,15 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        // Redirection berdasarkan Peran User
+        if ($user->peran === 'Admin') {
+            return redirect()->route('admin.dashboard');
+        }
+
+        if ($user->peran === 'Operator') {
+            return redirect()->route('operator.dashboard');
+        }
+
         return redirect()->route('dashboard');
     }
 

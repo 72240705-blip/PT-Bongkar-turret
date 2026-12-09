@@ -2,410 +2,380 @@
 @section('title', 'Beranda Pengemudi')
 
 @section('content')
-<!-- CSS Leaflet Map -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
-<div class="space-y-6">
+@php
+    $driverDisplayName = Auth::check()
+        ? (Auth::user()->nama_lengkap ?? Auth::user()->nama ?? Auth::user()->name ?? 'Pengemudi')
+        : 'Pengemudi';
 
-    <!-- HEADER BERANDA PENGEMUDI -->
-    <div class="bg-gradient-to-r from-blue-700 to-blue-500 rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-            <span class="text-xs bg-blue-800/60 px-3 py-1 rounded-full border border-blue-400/30">Pengemudi EV</span>
-            <h1 class="text-2xl font-bold mt-2">
-                Selamat Datang, {{ Auth::check() ? Auth::user()->nama : 'Pengemudi' }}! 👋
-            </h1>
-            <p class="text-blue-100 text-sm">Temukan stasiun pengisian terdekat dan kelola kendaraan listrik Anda.</p>
-        </div>
+    $stationItems = isset($stations) && count($stations) > 0 ? collect($stations) : collect([
+        (object)[
+            'id' => 0,
+            'nama_stasiun' => 'SPKLU PLN Dr. Sutomo (Dekat UKDW)',
+            'kota' => 'Yogyakarta',
+            'alamat' => 'Jl. Dr. Sutomo No.45, Baciro, Kec. Gondokusuman, Kota Yogyakarta',
+            'jarak' => '1.2 km',
+            'tarif' => 1650,
+            'tersedia' => 2,
+            'total_port' => 2,
+            'lat' => -7.7868,
+            'lng' => 110.3782,
+            'tags' => ['CCS2 (Fast)', 'Type 2 (AC)', '50 kW'],
+            'chargers' => [
+                ['id_charger' => 1, 'type' => 'CCS2 (Fast)', 'tarif' => 1650, 'status' => 'Tersedia'],
+                ['id_charger' => 2, 'type' => 'Type 2 (AC)', 'tarif' => 1650, 'status' => 'Tersedia'],
+            ]
+        ],
+        (object)[
+            'id' => 1,
+            'nama_stasiun' => 'SPKLU PLN UP3 Yogyakarta (Tugu)',
+            'kota' => 'Yogyakarta',
+            'alamat' => 'Jl. Margo Utomo No.58, Gowongan, Kec. Jetis, Kota Yogyakarta',
+            'jarak' => '2.8 km',
+            'tarif' => 1870,
+            'tersedia' => 3,
+            'total_port' => 5,
+            'lat' => -7.7891,
+            'lng' => 110.3634,
+            'tags' => ['CCS2 Ultra Fast', 'CHAdeMO', 'CCS2 Ultra Fast (150 kW)', 'CHAdeMO (50 kW)', 'CCS2 Ultra Fast'],
+            'chargers' => [
+                ['id_charger' => 3, 'type' => 'CCS2 Ultra Fast (150 kW)', 'tarif' => 1870, 'status' => 'Tersedia'],
+                ['id_charger' => 4, 'type' => 'CHAdeMO (50 kW)', 'tarif' => 1870, 'status' => 'Tersedia'],
+                ['id_charger' => 5, 'type' => 'CCS2 Ultra Fast', 'tarif' => 1870, 'status' => 'Tersedia'],
+            ]
+        ],
+    ]);
 
-        <!-- Tombol Aksi Scan QR -->
-        <div class="flex items-center gap-3 w-full md:w-auto">
-            <button class="flex-1 md:flex-initial bg-amber-400 hover:bg-amber-500 text-gray-900 font-bold px-4 py-2.5 rounded-xl shadow transition flex items-center justify-center gap-2 text-sm">
-                <i class="fa-solid fa-qrcode text-base"></i>
-                <span>Scan QR Charger</span>
-            </button>
-            <a href="{{ route('pengemudi.vehicles') }}" class="bg-white/20 hover:bg-white/30 text-white font-medium px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 text-sm backdrop-blur-sm">
-                <i class="fa-solid fa-car"></i>
-                <span class="hidden sm:inline">Kendaraan Saya</span>
-            </a>
-        </div>
-    </div>
-    
-    <!-- 2. Kartu Sesi Charging Aktif (Hanya Tampil Jika Ada Sesi Berjalan) -->
-    @if(isset($activeSession) &&$activeSession)
-    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 shadow-sm">
-        <div class="flex items-center justify-between pb-3 border-b border-amber-200">
-            <div class="flex items-center gap-2">
-                <span class="relative flex h-3 w-3">
-                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                  <span class="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
-                </span>
-                <span class="font-bold text-amber-900 text-sm">Sesi Pengisian Sedang Berlangsung</span>
-            </div>
-            <span class="text-xs font-semibold bg-amber-200 text-amber-800 px-2.5 py-0.5 rounded-md">
-                {{ $activeSession->charger->kode_perangkat ?? 'Port #1' }} - {{ $activeSession->charger->tipe_konektor ?? 'CCS2' }}
+    $totalLokasi = $totalStations ?? $stationItems->count();
+    $readyPorts  = $readyPortsCount ?? $stationItems->sum('tersedia');
+    $allPorts    = $totalPortsCount ?? $stationItems->sum('total_port');
+@endphp
+
+<div class="space-y-2 text-white">
+
+    <!-- HERO BANNER -->
+    <div class="rounded-xl bg-gradient-to-r from-[#06241d] via-[#093228] to-[#071c26] border border-emerald-500/25 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="min-w-0">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[9.5px] font-bold">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Jaringan SPKLU Aktif
             </span>
+            <h1 class="text-sm font-extrabold text-white mt-0.5 leading-tight truncate">
+                Halo, {{ $driverDisplayName }}.
+            </h1>
+            <p class="text-[10.5px] text-slate-300 leading-snug truncate">
+                Temukan stasiun pengisian terdekat, pantau ketersediaan port, dan mulai pengisian daya secara instan.
+            </p>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4 text-center">
-            <div class="bg-white p-3 rounded-xl border border-amber-100 shadow-2xs">
-                <p class="text-xs text-gray-500 mb-1">Daya Terisi</p>
-                <p class="text-lg font-extrabold text-blue-600">{{ $activeSession->energi_kwh ?? 0 }} <span class="text-xs font-normal">kWh</span></p>
+        <div class="flex items-center gap-1.5 shrink-0">
+            <div class="px-2.5 py-1 rounded-lg bg-[#07131d]/90 border border-white/10 text-center min-w-[72px]">
+                <span class="text-[8.5px] font-bold uppercase tracking-wider text-slate-400 block">Lokasi SPKLU</span>
+                <span class="text-xs font-extrabold text-white block leading-tight mt-0.5">{{ $totalLokasi }}</span>
             </div>
-            <div class="bg-white p-3 rounded-xl border border-amber-100 shadow-2xs">
-                <p class="text-xs text-gray-500 mb-1">Persentase</p>
-                <p class="text-lg font-extrabold text-green-600">{{ $activeSession->persentase_baterai ?? 0 }}%</p>
-            </div>
-            <div class="bg-white p-3 rounded-xl border border-amber-100 shadow-2xs">
-                <p class="text-xs text-gray-500 mb-1">Durasi</p>
-                <p class="text-lg font-extrabold text-gray-800">{{ $activeSession->durasi ?? '00:00:00' }}</p>
-            </div>
-            <div class="bg-white p-3 rounded-xl border border-amber-100 shadow-2xs">
-                <p class="text-xs text-gray-500 mb-1">Estimasi Biaya</p>
-                <p class="text-lg font-extrabold text-gray-800">Rp {{ number_format($activeSession->total_biaya ?? 0, 0, ',', '.') }}</p>
+            <div class="px-2.5 py-1 rounded-lg bg-[#07131d]/90 border border-white/10 text-center min-w-[72px]">
+                <span class="text-[8.5px] font-bold uppercase tracking-wider text-emerald-400 block">Port Siap</span>
+                <span class="text-xs font-extrabold text-emerald-300 block leading-tight mt-0.5">{{ $readyPorts }}<span class="text-[10px] text-slate-400 font-semibold">/{{ $allPorts }}</span></span>
             </div>
         </div>
+    </div>
 
-        <div class="mt-4 flex justify-end">
-            <button class="bg-red-600 hover:bg-red-700 text-white font-bold text-xs px-4 py-2 rounded-xl transition shadow-xs flex items-center gap-2">
-                <i class="fa-solid fa-stop text-xs"></i> Stop Charging
+    <!-- PENCARIAN & FILTER CEPAT -->
+    <div class="rounded-xl bg-[#0b1322]/90 border border-white/10 p-2 space-y-1.5">
+        <form id="stationSearchForm" onsubmit="event.preventDefault(); filterStations();" class="flex items-center gap-1.5">
+            <div class="relative flex-1 min-w-0">
+                <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[10px]"></i>
+                <input id="stationSearchInput" type="text" placeholder="Cari nama stasiun, jalan, atau wilayah kota..."
+                       class="w-full pl-7 pr-2.5 py-1 bg-[#060b14] border border-white/10 rounded-lg text-[11px] text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400">
+            </div>
+            <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[10.5px] flex items-center gap-1 shrink-0 cursor-pointer transition">
+                <i class="fa-solid fa-magnifying-glass text-[9.5px]"></i>
+                <span>Cari Lokasi</span>
             </button>
-        </div>
-    </div>
-    @endif
+        </form>
 
-    <!-- 3. Section Pencarian & Filter Stasiun -->
-    <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs space-y-3">
-        <h2 class="text-sm font-bold text-gray-800 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-blue-600"></i> Cari & Filter Stasiun Pengisian
-        </h2>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div class="relative">
-                <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-gray-400 text-sm"></i>
-                <input type="text" placeholder="Cari lokasi / nama stasiun..." class="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+        <div class="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+            <div class="flex flex-wrap items-center gap-1">
+                <span class="text-slate-400 font-semibold mr-0.5">Filter Cepat:</span>
+                <button type="button" onclick="setQuickFilter('all', this)" data-filter="all"
+                        class="quick-filter-btn px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-extrabold cursor-pointer">
+                    Semua Lokasi
+                </button>
+                <button type="button" onclick="setQuickFilter('available', this)" data-filter="available"
+                        class="quick-filter-btn px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-emerald-300 border border-emerald-400/25 font-semibold cursor-pointer">
+                    <i class="fa-solid fa-circle-check text-[9px]"></i> Port Tersedia
+                </button>
+                <button type="button" onclick="setQuickFilter('fast', this)" data-filter="fast"
+                        class="quick-filter-btn px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-amber-300 border border-amber-400/25 font-semibold cursor-pointer">
+                    <i class="fa-solid fa-bolt text-[9px]"></i> Fast / Ultra Fast (≥50 kW)
+                </button>
             </div>
-            <div>
-                <select class="w-full py-2 px-3 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none bg-white text-gray-700">
-                    <option value="">Semua Tipe Konektor</option>
-                    <option value="CCS2">CCS2 (Fast Charging)</option>
-                    <option value="Type 2">Type 2 (AC Standard)</option>
-                    <option value="CHAdeMO">CHAdeMO</option>
-                </select>
-            </div>
-            <div>
-                <select class="w-full py-2 px-3 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none bg-white text-gray-700">
-                    <option value="">Semua Status Charger</option>
-                    <option value="tersedia">Hanya Yang Tersedia</option>
-                    <option value="fast">Daya Tinggi (>50 kW)</option>
-                </select>
-            </div>
+            <span class="text-slate-400 hidden sm:inline">Klik kartu atau pin peta untuk memilih port</span>
         </div>
     </div>
 
-    <!-- 4. Tampilan Kombinasi: List View (Kiri) & Map View (Kanan) -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        <!-- Sisi Kiri: List View Stasiun (5 Cols) -->
-        <div class="lg:col-span-5 space-y-4">
-            <div class="flex items-center justify-between">
-                <h3 class="font-bold text-gray-800 text-sm">Stasiun Pengisian Terdekat</h3>
-                <span class="text-xs text-gray-500 font-medium">Klik untuk lihat detail</span>
-            </div>
+    <!-- DAFTAR STASIUN (KIRI) & PETA PERSEBARAN (KANAN) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start">
 
-            <!-- Card Stasiun 1 -->
-            <div onclick="showStationDetail(0)" class="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs hover:border-blue-500 hover:shadow-md transition cursor-pointer">
-                <div class="flex justify-between items-start gap-2">
-                    <div>
-                        <span class="inline-block text-[10px] bg-green-100 text-green-700 font-bold px-2 py-0.5 rounded-md mb-1">
-                            Tersedia
-                        </span>
-                        <h4 class="font-bold text-gray-900 text-sm">SPKLU UKDW Malioboro</h4>
-                        <p class="text-xs text-gray-500 mt-0.5">Jl. Dr. Wahidin Sudirohusodo No.52</p>
-                    </div>
-                    <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-lg">1.2 km</span>
-                </div>
-
-                <div class="mt-3 pt-3 border-t border-gray-100 flex items-center justify-between text-xs">
-                    <div class="flex items-center gap-3 text-gray-600">
-                        <span><i class="fa-solid fa-bolt text-amber-500"></i> 60 kW</span>
-                        <span><i class="fa-solid fa-plug text-blue-500"></i> CCS2, Type 2</span>
-                    </div>
-                    <span class="font-semibold text-gray-800">Rp 2.467 / kWh</span>
-                </div>
-            </div>
-
-            <!-- Card Stasiun 2 -->
-            <div onclick="showStationDetail(1)" class="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs hover:border-blue-500 hover:shadow-md transition cursor-pointer">
-                <div class="flex justify-between items-start gap-2">
-                    <div>
-                        <span class="inline-block text-[10px] bg-amber-100 text-amber-700 font-bold px-2 py-0.5 rounded-md mb-1">
-                            Penuh (2/2 Digunakan)
-                        </span>
-                        <h4 class="font-bold text-gray-900 text-sm">SPKLU Stasiun Tugu</h4>
-                        <p class="text-xs text-gray-500 mt-0.5">Jl. Pasar Kembang No.1</p>
-                    </div>
-                    <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-lg">2.8 km</span>
-                </div>
-
-                <div class="mt-3 pt-3 border-t border-gray-100 flex items-center justify-between text-xs">
-                    <div class="flex items-center gap-3 text-gray-600">
-                        <span><i class="fa-solid fa-bolt text-amber-500"></i> 100 kW</span>
-                        <span><i class="fa-solid fa-plug text-blue-500"></i> CCS2</span>
-                    </div>
-                    <span class="font-semibold text-gray-800">Rp 2.467 / kWh</span>
-                </div>
-            </div>
-
-            <!-- Card Stasiun 3 -->
-            <div onclick="showStationDetail(2)" class="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs hover:border-blue-500 hover:shadow-md transition cursor-pointer">
-                <div class="flex justify-between items-start gap-2">
-                    <div>
-                        <span class="inline-block text-[10px] bg-green-100 text-green-700 font-bold px-2 py-0.5 rounded-md mb-1">
-                            Tersedia
-                        </span>
-                        <h4 class="font-bold text-gray-900 text-sm">SPKLU Plaza Ambarrukmo</h4>
-                        <p class="text-xs text-gray-500 mt-0.5">Jl. Laksda Adisucipto No.80</p>
-                    </div>
-                    <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-lg">4.5 km</span>
-                </div>
-
-                <div class="mt-3 pt-3 border-t border-gray-100 flex items-center justify-between text-xs">
-                    <div class="flex items-center gap-3 text-gray-600">
-                        <span><i class="fa-solid fa-bolt text-amber-500"></i> 22 kW</span>
-                        <span><i class="fa-solid fa-plug text-blue-500"></i> Type 2</span>
-                    </div>
-                    <span class="font-semibold text-gray-800">Rp 1.650 / kWh</span>
-                </div>
-            </div>
-
-        </div>
-
-        <!-- Sisi Kanan: Map View Interaktif (7 Cols) -->
-        <div class="lg:col-span-7 bg-white p-3 rounded-2xl border border-gray-100 shadow-xs sticky top-20">
-            <div class="flex items-center justify-between mb-2 px-1">
-                <h3 class="font-bold text-gray-800 text-sm flex items-center gap-1.5">
-                    <i class="fa-solid fa-map-location-dot text-blue-600"></i> Peta Lokasi SPKLU
-                </h3>
-                <span class="text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">Yogyakarta</span>
-            </div>
-
-            <!-- Elemen Wadah Peta -->
-            <div id="map" class="w-full h-[480px] rounded-xl z-10 border border-gray-200"></div>
-        </div>
-
-    </div>
-
-</div>
-
-<!-- 5. Modal Popup Deskripsi & Detail Stasiun -->
-<div id="stationModal" class="fixed inset-0 bg-gray-900/50 backdrop-blur-xs z-50 flex items-center justify-center hidden p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl transition-all transform scale-100">
-        
-        <!-- Header Modal -->
-        <div class="bg-gradient-to-r from-blue-700 to-blue-600 p-5 text-white flex justify-between items-start">
-            <div>
-                <span id="modalBadge" class="text-[10px] bg-green-500/30 border border-green-300 text-green-100 font-bold px-2.5 py-0.5 rounded-md">
-                    Tersedia
+        <!-- Sisi Kiri: Daftar Stasiun SPKLU -->
+        <div class="lg:col-span-5 space-y-1.5">
+            <div class="flex items-center justify-between px-0.5">
+                <h2 class="text-[11px] font-bold text-white flex items-center gap-1">
+                    <i class="fa-solid fa-charging-station text-emerald-400 text-[10px]"></i> Daftar Stasiun SPKLU
+                </h2>
+                <span class="px-1.5 py-0.2 rounded bg-white/[0.07] border border-white/10 text-[9.5px] font-bold text-slate-300">
+                    {{ $totalLokasi }} Lokasi
                 </span>
-                <h3 id="modalTitle" class="text-lg font-bold mt-1">SPKLU UKDW Malioboro</h3>
-                <p id="modalAddress" class="text-xs text-blue-100 flex items-center gap-1 mt-0.5">
-                    <i class="fa-solid fa-location-dot"></i> Jl. Dr. Wahidin Sudirohusodo No.52
-                </p>
             </div>
-            <button onclick="closeModal()" class="text-white/80 hover:text-white bg-white/10 hover:bg-white/20 p-1.5 rounded-lg transition">
-                <i class="fa-solid fa-xmark text-lg"></i>
-            </button>
+
+            <div id="stationCardsContainer" class="space-y-1.5 max-h-[245px] overflow-y-auto pr-0.5">
+                @foreach($stationItems as $idx => $st)
+                @php
+                    $stName    = $st->nama_stasiun ?? $st->name ?? 'SPKLU';
+                    $stCity    = $st->kota ?? 'Yogyakarta';
+                    $stAddr    = $st->alamat ?? $st->address ?? '-';
+                    $stTarif   = $st->tarif ?? 1650;
+                    $stAvail   = $st->tersedia ?? 1;
+                    $stTotal   = $st->total_port ?? max($stAvail, 1);
+                    $stTags    = $st->tags ?? ['CCS2'];
+                    $stRatio   = $stTotal > 0 ? min(100, round(($stAvail / $stTotal) * 100)) : 0;
+                    $isFastSt  = collect($stTags)->contains(fn($t) => str_contains(strtolower($t), 'fast') || str_contains(strtolower($t), 'kw'));
+                @endphp
+                <div onclick="showStationDetail({{ $idx }})"
+                     data-name="{{ strtolower($stName . ' ' . $stAddr . ' ' . $stCity) }}"
+                     data-available="{{ $stAvail > 0 ? '1' : '0' }}"
+                     data-fast="{{ $isFastSt ? '1' : '0' }}"
+                     class="station-card rounded-xl bg-[#0e1729]/95 hover:bg-[#132038] border border-white/10 hover:border-emerald-400/50 p-2.5 transition cursor-pointer space-y-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-start gap-2 min-w-0">
+                            <div class="w-6 h-6 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center text-[10px] shrink-0 mt-0.5">
+                                <i class="fa-solid fa-bolt"></i>
+                            </div>
+                            <div class="min-w-0 leading-tight">
+                                <h3 class="text-[11px] font-extrabold text-white truncate">{{ $stName }}</h3>
+                                <p class="text-[9.5px] text-slate-400 truncate mt-0.5">
+                                    <i class="fa-solid fa-location-dot text-rose-400 mr-0.5"></i>{{ $stAddr }}
+                                </p>
+                            </div>
+                        </div>
+                        <span class="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[9px] font-semibold text-slate-300 shrink-0">
+                            {{ $stCity }}
+                        </span>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1 min-w-0">
+                            @foreach(array_slice($stTags, 0, 3) as $tag)
+                                <span class="px-1.5 py-0.2 rounded bg-white/[0.06] border border-white/10 text-[8.5px] font-semibold text-slate-200">
+                                    {{ $tag }}
+                                </span>
+                            @endforeach
+                            @if(count($stTags) > 3)
+                                <span class="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 text-[8.5px] font-bold">
+                                    +{{ count($stTags) - 3 }} lagi
+                                </span>
+                            @endif
+                        </div>
+                        <span class="text-[10px] font-extrabold text-emerald-300 shrink-0">
+                            Rp {{ number_format($stTarif, 0, ',', '.') }}<span class="text-[8.5px] text-slate-400 font-normal">/kWh</span>
+                        </span>
+                    </div>
+
+                    <div class="pt-1 border-t border-white/10 space-y-1">
+                        <div class="flex items-center justify-between text-[9.5px]">
+                            <span class="text-emerald-300 font-semibold">
+                                <i class="fa-solid fa-plug text-[8.5px]"></i> {{ $stAvail }} dari {{ $stTotal }} Konektor Tersedia
+                            </span>
+                            <span class="text-emerald-400 font-bold">Pilih Port &rarr;</span>
+                        </div>
+                        <div class="w-full h-1 rounded-full bg-white/10 overflow-hidden">
+                            <div class="h-full bg-emerald-400 rounded-full" style="width: {{ $stRatio }}%"></div>
+                        </div>
+                    </div>
+                </div>
+                @endforeach
+            </div>
         </div>
 
-        <!-- Body Modal (Deskripsi lengkap stasiun) -->
-        <div class="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
-            
-            <!-- Deskripsi Stasiun -->
-            <div>
-                <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Deskripsi Stasiun</h4>
-                <p id="modalDescription" class="text-sm text-gray-600 leading-relaxed">
-                    Stasiun pengisian daya cepat terletak di area parkir depan kampus. Dilengkapi dengan ruang tunggu ber-AC, minimarket, serta fasilitas toilet gratis.
-                </p>
+        <!-- Sisi Kanan: Peta Persebaran SPKLU -->
+        <div class="lg:col-span-7 rounded-xl bg-[#0e1729]/95 border border-white/10 p-2 ev-map-frame">
+            <div class="flex items-center justify-between mb-1.5 px-0.5">
+                <h2 class="text-[11px] font-bold text-white flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                    <span>Peta Persebaran SPKLU</span>
+                </h2>
+                <button type="button" onclick="resetMapView()" class="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[9.5px] font-semibold text-slate-200 flex items-center gap-1 cursor-pointer transition">
+                    <i class="fa-solid fa-rotate-right text-[8.5px]"></i>
+                    <span>Reset Tampilan</span>
+                </button>
             </div>
 
-            <!-- Detail Spesifikasi & Operasional -->
-            <div class="grid grid-cols-2 gap-3 bg-gray-50 p-3 rounded-xl border border-gray-100">
-                <div>
-                    <p class="text-xs text-gray-400">Jam Operasional</p>
-                    <p id="modalHours" class="text-xs font-bold text-gray-800">24 Jam Nonstop</p>
-                </div>
-                <div>
-                    <p class="text-xs text-gray-400">Tarif Pengisian</p>
-                    <p id="modalPrice" class="text-xs font-bold text-blue-600">Rp 2.467 / kWh</p>
-                </div>
-                <div>
-                    <p class="text-xs text-gray-400">Kapasitas Maksimal</p>
-                    <p id="modalPower" class="text-xs font-bold text-gray-800">60 kW (Fast Charging)</p>
-                </div>
-                <div>
-                    <p class="text-xs text-gray-400">Jarak Lokasi</p>
-                    <p id="modalDistance" class="text-xs font-bold text-gray-800">1.2 km dari Anda</p>
-                </div>
-            </div>
-
-            <!-- Daftar Unit Charger / Port Tersedia -->
-            <div>
-                <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Unit Charger Tersedia</h4>
-                <div id="modalChargersList" class="space-y-2">
-                    <!-- Item charger diisi lewat JS -->
-                </div>
-            </div>
-
-        </div>
-
-        <!-- Footer Modal Action -->
-        <div class="p-4 bg-gray-50 border-t border-gray-100 flex gap-3">
-            <button onclick="closeModal()" class="w-1/2 py-2.5 text-xs font-bold text-gray-600 bg-white border border-gray-300 rounded-xl hover:bg-gray-100 transition">
-                Tutup
-            </button>
-            <button onclick="startChargingFromModal()" class="w-1/2 py-2.5 text-xs font-bold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition shadow-sm flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-bolt"></i> Mulai Pengisian
-            </button>
+            <div id="map" class="w-full h-[210px] lg:h-[225px] rounded-xl z-10 border border-white/10"></div>
         </div>
 
     </div>
+
 </div>
 
-<!-- JS Leaflet Map & Interaksi Modal -->
+<!-- MODAL DETAIL STASIUN -->
+<div id="stationModal" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center hidden p-3">
+    <div class="bg-[#0d1424] rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-white/15 text-white">
+        <div class="p-3.5 border-b border-white/10 flex justify-between items-start gap-2">
+            <div class="flex items-start gap-2 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center text-xs shrink-0">
+                    <i class="fa-solid fa-charging-station"></i>
+                </div>
+                <div class="min-w-0">
+                    <span id="modalBadge" class="text-[9px] bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 font-bold px-1.5 py-0.2 rounded">Yogyakarta</span>
+                    <h3 id="modalTitle" class="text-xs font-extrabold text-white mt-0.5 truncate">SPKLU</h3>
+                    <p id="modalAddress" class="text-[10px] text-slate-400 mt-0.5 truncate">-</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-white bg-white/[0.06] p-1 rounded-lg cursor-pointer">
+                <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+        </div>
+
+        <div class="p-3.5 space-y-2.5 max-h-[65vh] overflow-y-auto">
+            <div class="flex justify-between items-center text-[10.5px] pb-1.5 border-b border-white/10">
+                <span class="text-slate-400">Status Stasiun:</span>
+                <span id="modalStatusText" class="font-bold text-emerald-400">Aktif</span>
+            </div>
+            <div>
+                <h4 class="text-[10px] font-bold text-slate-200 uppercase tracking-wider mb-1.5">Pilih Tipe Konektor:</h4>
+                <div id="modalChargersList" class="space-y-1.5"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-    // Data dummy stasiun pengisian
-    const stationsData = [
-        {
-            id: 0,
-            name: "SPKLU UKDW Malioboro",
-            address: "Jl. Dr. Wahidin Sudirohusodo No.52, Yogyakarta",
-            distance: "1.2 km",
-            badge: "Tersedia",
-            badgeColor: "bg-green-100 text-green-700 border-green-300",
-            description: "Stasiun pengisian daya cepat terletak di lokasi strategis pusat kota. Menyediakan fasilitas rest area lengkap, coffee shop, Wi-Fi gratis, dan tempat ibadah.",
-            hours: "24 Jam Nonstop",
-            price: "Rp 2.467 / kWh",
-            power: "60 kW (Fast Charging)",
-            lat: -7.7829,
-            lng: 110.3788,
-            chargers: [
-                { port: "Port #1", type: "CCS2 (DC Fast)", power: "60 kW", status: "Tersedia", statusClass: "text-green-600" },
-                { port: "Port #2", type: "Type 2 (AC Standard)", power: "22 kW", status: "Tersedia", statusClass: "text-green-600" }
-            ]
-        },
-        {
-            id: 1,
-            name: "SPKLU Stasiun Tugu",
-            address: "Jl. Pasar Kembang No.1, Sosromenduran, Yogyakarta",
-            distance: "2.8 km",
-            badge: "Penuh",
-            badgeColor: "bg-amber-100 text-amber-700 border-amber-300",
-            description: "Berada tepat di area parkir Stasiun Tugu Yogyakarta. Sangat nyaman bagi pengemudi yang ingin mengisi daya sambil menunggu kedatangan kereta api.",
-            hours: "05:00 - 23:00 WIB",
-            price: "Rp 2.467 / kWh",
-            power: "100 kW (Ultra Fast)",
-            lat: -7.7891,
-            lng: 110.3634,
-            chargers: [
-                { port: "Port #1", type: "CCS2 (DC Ultra)", power: "100 kW", status: "Sedang Digunakan", statusClass: "text-amber-600" },
-                { port: "Port #2", type: "CCS2 (DC Ultra)", power: "100 kW", status: "Sedang Digunakan", statusClass: "text-amber-600" }
-            ]
-        },
-        {
-            id: 2,
-            name: "SPKLU Plaza Ambarrukmo",
-            address: "Jl. Laksda Adisucipto No.80, Caturtunggal, Sleman",
-            distance: "4.5 km",
-            badge: "Tersedia",
-            badgeColor: "bg-green-100 text-green-700 border-green-300",
-            description: "Terletak di dalam area Gedung Parkir Lt.1 Plaza Ambarrukmo. Cocok untuk melakukan pengisian daya sembari berbelanja atau menikmati hidangan di mall.",
-            hours: "10:00 - 22:00 WIB",
-            price: "Rp 1.650 / kWh",
-            power: "22 kW (AC Charging)",
-            lat: -7.7824,
-            lng: 110.4012,
-            chargers: [
-                { port: "Port #1", type: "Type 2 (AC Standard)", power: "22 kW", status: "Tersedia", statusClass: "text-green-600" }
-            ]
-        }
-    ];
+    const stationsData = @json($stationItems->values()->map(function ($st, $i) {
+        $name = $st->nama_stasiun ?? $st->name ?? 'SPKLU';
+        $addr = $st->alamat ?? $st->address ?? '-';
+        $city = $st->kota ?? 'Yogyakarta';
+        $tarif = $st->tarif ?? 1650;
+        $chargers = $st->chargers ?? [
+            ['id_charger' => $i + 1, 'type' => $st->tags[0] ?? 'CCS2', 'tarif' => $tarif, 'status' => ($st->tersedia ?? 1) > 0 ? 'Tersedia' : 'Terpakai']
+        ];
+        return [
+            'id' => $i,
+            'name' => $name,
+            'address' => $addr,
+            'badge' => $city,
+            'statusText' => 'Aktif',
+            'lat' => (float)($st->lat ?? $st->latitude ?? -7.7829),
+            'lng' => (float)($st->lng ?? $st->longitude ?? 110.3788),
+            'chargers' => $chargers,
+        ];
+    }));
 
     let map;
+    window.map = null;
     let markers = [];
+    let currentFilter = 'all';
 
-    document.addEventListener("DOMContentLoaded", function() {
-        // Inisialisasi Peta
+    function pilihKonektor(stasiunNama, tipeKonektor, tarif, idCharger) {
+        const baseUrl = "{{ route('charging.confirm') }}";
+        const url = `${baseUrl}?stasiun=${encodeURIComponent(stasiunNama)}&konektor=${encodeURIComponent(tipeKonektor)}&tarif=${tarif}&id_charger=${idCharger}`;
+        window.location.href = url;
+    }
+
+    function setQuickFilter(mode, btn) {
+        currentFilter = mode;
+        document.querySelectorAll('.quick-filter-btn').forEach(el => {
+            el.className = 'quick-filter-btn px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 border border-white/10 font-semibold cursor-pointer';
+        });
+        if (btn) {
+            btn.className = 'quick-filter-btn px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-extrabold cursor-pointer';
+        }
+        filterStations();
+    }
+
+    function filterStations() {
+        const q = (document.getElementById('stationSearchInput')?.value || '').toLowerCase().trim();
+        document.querySelectorAll('.station-card').forEach(card => {
+            const nameMatch = !q || (card.dataset.name || '').includes(q);
+            const availMatch = currentFilter !== 'available' || card.dataset.available === '1';
+            const fastMatch = currentFilter !== 'fast' || card.dataset.fast === '1';
+            card.classList.toggle('hidden', !(nameMatch && availMatch && fastMatch));
+        });
+    }
+
+    function resetMapView() {
+        if (map) {
+            map.setView([-7.7829, 110.3788], 13);
+            map.invalidateSize();
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
         map = L.map('map').setView([-7.7829, 110.3788], 13);
+        window.map = map;
 
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '&copy; OpenStreetMap contributors'
         }).addTo(map);
 
-        // Tambahkan Marker dan Event Click
         stationsData.forEach((st, index) => {
-            let marker = L.marker([st.lat, st.lng]).addTo(map);
-            
+            const marker = L.marker([st.lat, st.lng]).addTo(map);
             marker.bindPopup(`
                 <div style="font-family: sans-serif; cursor: pointer;" onclick="showStationDetail(${index})">
-                    <strong style="color: #1e40af;">${st.name}</strong><br>
-                    <span style="font-size: 11px; color: #4b5563;">Status: ${st.badge}</span><br>
-                    <span style="font-size: 11px; color: #2563eb; font-weight: bold;">Klik untuk detail →</span>
+                    <strong style="color: #065f46; font-size: 11px;">${st.name}</strong><br>
+                    <span style="font-size: 10px; color: #4b5563;">Klik untuk pilih port →</span>
                 </div>
             `);
-
             markers.push(marker);
         });
+
+        setTimeout(() => map.invalidateSize(), 150);
     });
 
-    // Fungsi Menampilkan Detail Stasiun
     function showStationDetail(index) {
-        const station = stationsData[index];
+        const st = stationsData[index];
+        if (!st) return;
 
-        // Set Nilai Elemen Modal
-        document.getElementById('modalTitle').innerText = station.name;
-        document.getElementById('modalAddress').innerHTML = `<i class="fa-solid fa-location-dot"></i> ${station.address}`;
-        document.getElementById('modalBadge').innerText = station.badge;
-        document.getElementById('modalDescription').innerText = station.description;
-        document.getElementById('modalHours').innerText = station.hours;
-        document.getElementById('modalPrice').innerText = station.price;
-        document.getElementById('modalPower').innerText = station.power;
-        document.getElementById('modalDistance').innerText = station.distance;
+        document.getElementById('modalTitle').innerText = st.name;
+        document.getElementById('modalAddress').innerText = st.address;
+        document.getElementById('modalBadge').innerText = st.badge;
+        document.getElementById('modalStatusText').innerText = st.statusText;
 
-        // Render List Charger
         let chargersHTML = '';
-        station.chargers.forEach(c => {
+        (st.chargers || []).forEach(c => {
+            const isAvailable = c.status === 'Tersedia';
+            const cleanStation = String(st.name).replace(/'/g, "\\'");
+            const cleanType = String(c.type).replace(/'/g, "\\'");
+            const badgeCls = isAvailable ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300';
+
             chargersHTML += `
-                <div class="flex items-center justify-between p-2.5 bg-gray-50 rounded-xl border border-gray-100 text-xs">
-                    <div class="flex items-center gap-2">
-                        <i class="fa-solid fa-plug text-blue-600 text-sm"></i>
-                        <div>
-                            <p class="font-bold text-gray-800">${c.port} - ${c.type}</p>
-                            <p class="text-[10px] text-gray-400">Daya Output: ${c.power}</p>
+                <div class="p-2 bg-white/[0.04] rounded-xl border border-white/10 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <h5 class="font-bold text-white text-[11px] truncate">${c.type}</h5>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <span class="text-[10px] font-bold text-emerald-300">Rp ${parseInt(c.tarif || 1650).toLocaleString('id-ID')}/kWh</span>
+                            <span class="text-[9px] font-semibold px-1.5 py-0.2 rounded ${badgeCls}">${c.status}</span>
                         </div>
                     </div>
-                    <span class="font-bold ${c.statusClass}">${c.status}</span>
+                    ${isAvailable
+                        ? `<button type="button" onclick="pilihKonektor('${cleanStation}', '${cleanType}', ${c.tarif || 1650}, ${c.id_charger || 1})"
+                               class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[10px] rounded-lg cursor-pointer shrink-0">Pilih</button>`
+                        : `<span class="text-[9.5px] font-bold text-slate-400 shrink-0">Terpakai</span>`
+                    }
                 </div>
             `;
         });
+
         document.getElementById('modalChargersList').innerHTML = chargersHTML;
-
-        // Fokuskan Peta ke Koordinat Stasiun
-        map.setView([station.lat, station.lng], 15);
-        markers[index].openPopup();
-
-        // Tampilkan Modal
+        if (map && markers[index]) {
+            map.setView([st.lat, st.lng], 15);
+            markers[index].openPopup();
+        }
         document.getElementById('stationModal').classList.remove('hidden');
     }
 
-    // Fungsi Menutup Modal
     function closeModal() {
         document.getElementById('stationModal').classList.add('hidden');
-    }
-
-    // Aksi Memulai Pengisian
-    function startChargingFromModal() {
-        alert("Melanjutkan ke alur pemrosesan sesi charging & pembayaran...");
-        closeModal();
     }
 </script>
 @endsection
