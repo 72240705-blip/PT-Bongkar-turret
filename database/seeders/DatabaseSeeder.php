@@ -10,18 +10,22 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Buat 1 Akun Pengemudi Contoh (Opsional untuk testing cepat)
-        User::create([
-            'nama_lengkap' => 'Arry Pengemudi',
-            'email' => 'arry@example.com',
-            'kata_sandi' => Hash::make('password123'),
-            'peran' => 'Pengemudi',
-            'status_akun' => 'Aktif',
-        ]);
+        // 1. Buat 1 Akun Pengemudi Contoh
+        User::updateOrCreate(
+            ['email' => 'arry@example.com'],
+            [
+                'nama_lengkap' => 'Arry Pengemudi',
+                'email'        => 'arry@example.com',
+                'kata_sandi'   => Hash::make('password123'),
+                'peran'        => 'Pengemudi',
+                'status_akun'  => 'Aktif',
+            ]
+        );
 
-        // 2. Jalankan StasiunSeeder (Lokasi Jogja)
+        // 2. Jalankan StasiunSeeder & OperatorUserSeeder
         $this->call([
             StasiunSeeder::class,
+            OperatorUserSeeder::class,
         ]);
     }
 }
